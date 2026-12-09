@@ -1,0 +1,597 @@
+{
+  "entities": {
+    "SHG": {
+      "title": "SelfHelpGroup",
+      "description": "Organization metadata, jurisdiction, banking details, and financial parameters for a single Self-Help Group tenant.",
+      "type": "object",
+      "properties": {
+        "shgId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique SHG identifier."
+        },
+        "shgName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Official name of the Self-Help Group."
+        },
+        "registrationNo": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "NRLM / Government registration number."
+        },
+        "formationDate": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Date the SHG was formed."
+        },
+        "village": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "gramPanchayat": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "taluk": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "district": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "pincode": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "contactNumber": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "bankName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "bankBranch": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "accountNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "ifscCode": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "presidentName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "presidentPhone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "secretaryName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "secretaryPhone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "treasurerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "defaultMonthlySavings": {
+          "type": "number"
+        },
+        "defaultInterestRate": {
+          "type": "number"
+        },
+        "superAdminUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Inactive"]
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["shgId", "shgName", "village", "district", "superAdminUid", "status", "createdAt"]
+    },
+    "SHGRegistryEntry": {
+      "title": "SHGRegistryEntry",
+      "description": "Minimal non-PII SHG directory entry for group discovery during Member ID login.",
+      "type": "object",
+      "properties": {
+        "shgId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shgName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "village": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "district": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "superAdminUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Inactive"]
+        }
+      },
+      "required": ["shgId", "shgName", "superAdminUid", "status"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Individual authenticated user account tied to a specific SHG, role, and permission set.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "shgId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shgName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "memberId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "memberCode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "secretary", "treasurer", "bank_sakhi", "member"]
+        },
+        "roleLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "userType": {
+          "type": "string",
+          "enum": ["admin", "member"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Inactive"]
+        },
+        "permissions": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": ["uid", "shgId", "fullName", "username", "email", "role", "userType", "status", "permissions", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin privilege lookup record managed strictly by the SHG Super Admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "shgId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "secretary", "treasurer", "bank_sakhi"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Inactive"]
+        },
+        "permissions": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": ["uid", "shgId", "role", "status", "permissions", "createdAt"]
+    },
+    "AccountLookup": {
+      "title": "AccountLookup",
+      "description": "Exact-key login alias lookup mapping unique usernames or SHG-scoped member codes to sign-in email.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "userType": {
+          "type": "string",
+          "enum": ["admin", "member"]
+        },
+        "shgId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": ["email", "userType", "shgId", "uid"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "SHG member roster profile and cumulative metrics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "shgId": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "memberCode": { "type": "string", "maxLength": 32 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "age": { "type": "number" },
+        "gender": { "type": "string", "enum": ["Female", "Male", "Other"] },
+        "phone": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 160 },
+        "username": { "type": "string", "maxLength": 64 },
+        "address": { "type": "string", "maxLength": 300 },
+        "village": { "type": "string", "maxLength": 120 },
+        "occupation": { "type": "string", "maxLength": 120 },
+        "joiningDate": { "type": "string", "maxLength": 32 },
+        "totalSavings": { "type": "number" },
+        "activeLoanCount": { "type": "number" },
+        "emergencyContact": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["Active", "Inactive"] },
+        "aadhaarLast4": { "type": "string", "maxLength": 8 },
+        "bankAccountNo": { "type": "string", "maxLength": 64 },
+        "role": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "shgId", "memberCode", "fullName", "age", "gender", "phone", "address", "village", "occupation", "joiningDate", "totalSavings", "activeLoanCount", "emergencyContact", "status"]
+    },
+    "SavingsRecord": {
+      "title": "SavingsRecord",
+      "description": "Monthly member savings deposit entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "shgId": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "receiptNo": { "type": "string", "maxLength": 64 },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "memberUid": { "type": "string", "maxLength": 128 },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "maxLength": 32 },
+        "amount": { "type": "number" },
+        "paymentMode": { "type": "string", "enum": ["Cash", "UPI", "Bank Transfer", "Cheque"] },
+        "monthYear": { "type": "string", "maxLength": 32 },
+        "remarks": { "type": "string", "maxLength": 300 },
+        "recordedBy": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "shgId", "receiptNo", "memberId", "memberName", "date", "amount", "paymentMode", "monthYear", "recordedBy"]
+    },
+    "Loan": {
+      "title": "Loan",
+      "description": "Micro-loan sanctioned to an SHG member.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "shgId": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "loanCode": { "type": "string", "maxLength": 64 },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "memberUid": { "type": "string", "maxLength": 128 },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "purpose": { "type": "string", "maxLength": 240 },
+        "interestRate": { "type": "number" },
+        "loanDate": { "type": "string", "maxLength": 32 },
+        "repaymentPeriodMonths": { "type": "number" },
+        "expectedRepaymentDate": { "type": "string", "maxLength": 32 },
+        "amountRepaid": { "type": "number" },
+        "outstandingAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Active", "Completed", "Rejected"] },
+        "remarks": { "type": "string", "maxLength": 300 },
+        "guarantorName": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "shgId", "loanCode", "memberId", "memberName", "amount", "purpose", "interestRate", "loanDate", "repaymentPeriodMonths", "expectedRepaymentDate", "amountRepaid", "outstandingAmount", "status"]
+    },
+    "LoanRepayment": {
+      "title": "LoanRepayment",
+      "description": "Loan principal and interest repayment receipt.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "shgId": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "loanId": { "type": "string", "maxLength": 128 },
+        "receiptNo": { "type": "string", "maxLength": 64 },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "memberUid": { "type": "string", "maxLength": 128 },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "maxLength": 32 },
+        "principalAmount": { "type": "number" },
+        "interestAmount": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "paymentMode": { "type": "string", "enum": ["Cash", "UPI", "Bank Transfer", "Cheque"] },
+        "remarks": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["id", "shgId", "loanId", "receiptNo", "memberId", "memberName", "date", "principalAmount", "interestAmount", "totalPaid", "paymentMode"]
+    },
+    "Meeting": {
+      "title": "Meeting",
+      "description": "SHG Samiti meeting schedule, minutes, and attendance summary.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "shgId": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "meetingCode": { "type": "string", "maxLength": 64 },
+        "date": { "type": "string", "maxLength": 32 },
+        "time": { "type": "string", "maxLength": 32 },
+        "location": { "type": "string", "maxLength": 200 },
+        "agenda": { "type": "string", "maxLength": 500 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["Scheduled", "Completed", "Cancelled"] },
+        "attendees": { "type": "array" },
+        "totalPresent": { "type": "number" },
+        "totalAbsent": { "type": "number" }
+      },
+      "required": ["id", "shgId", "meetingCode", "date", "time", "location", "agenda", "status", "totalPresent", "totalAbsent"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Individual member attendance record per meeting.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "shgId": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "meetingId": { "type": "string", "maxLength": 128 },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "memberUid": { "type": "string", "maxLength": 128 },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Present", "Absent"] },
+        "note": { "type": "string", "maxLength": 240 }
+      },
+      "required": ["id", "shgId", "meetingId", "memberId", "memberName", "status"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Cash book and financial ledger transaction.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "shgId": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "transactionNo": { "type": "string", "maxLength": 64 },
+        "date": { "type": "string", "maxLength": 32 },
+        "type": { "type": "string", "enum": ["Savings Deposit", "Loan Disbursal", "Loan Repayment", "Group Income", "Group Expense", "Other"] },
+        "category": { "type": "string", "maxLength": 120 },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "memberUid": { "type": "string", "maxLength": 128 },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "UPI", "Bank Transfer", "Cheque"] },
+        "description": { "type": "string", "maxLength": 300 },
+        "recordedBy": { "type": "string", "maxLength": 120 },
+        "isCredit": { "type": "boolean" }
+      },
+      "required": ["id", "shgId", "transactionNo", "date", "type", "category", "amount", "paymentMethod", "description", "recordedBy", "isCredit"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "SHG-scoped alert or notice.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "shgId": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 500 },
+        "date": { "type": "string", "maxLength": 32 },
+        "type": { "type": "string", "enum": ["meeting", "loan_due", "application", "announcement", "savings_due"] },
+        "read": { "type": "boolean" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "actionTab": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "shgId", "title", "message", "date", "type", "read", "priority"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Bank Sakhi / SHG consultation booking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "shgId": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 160 },
+        "memberCode": { "type": "string", "maxLength": 32 },
+        "memberUid": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 32 },
+        "time": { "type": "string", "maxLength": 32 },
+        "serviceType": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Confirmed", "Pending", "Completed", "Cancelled"] },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "shgId", "name", "phone", "email", "date", "time", "serviceType", "status", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and administrative audit trail per SHG.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "shgId": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "shgSuperAdminUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "maxLength": 64 },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetType": { "type": "string", "maxLength": 64 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 400 },
+        "timestamp": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "shgId", "shgSuperAdminUid", "actorUid", "actorName", "actorRole", "action", "targetType", "details", "timestamp"]
+    },
+    "WorkspaceBackup": {
+      "title": "WorkspaceBackup",
+      "description": "Private owner-only cloud backup storing SHG tenant records and salted credential hashes as native maps for automatic recovery across server restarts.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "version": { "type": "number" },
+        "shgs": { "type": "object" },
+        "users": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "ownerEmail", "version", "shgs", "users", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/shgs/{shgId}": {
+      "schema": { "$ref": "#/entities/SHG" },
+      "description": "Tenant configuration and organization profile for a Self-Help Group."
+    },
+    "/shgRegistry/{shgId}": {
+      "schema": { "$ref": "#/entities/SHGRegistryEntry" },
+      "description": "Minimal non-PII SHG index for SHG selection and ID uniqueness verification."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User account profiles, SHG tenant binding, assigned roles, status, and permissions."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authoritative administrative role and permission records for SHG executives."
+    },
+    "/accountLookups/{lookupId}": {
+      "schema": { "$ref": "#/entities/AccountLookup" },
+      "description": "Exact-key alias lookup mapping usernames or member codes to authentication email."
+    },
+    "/shgs/{shgId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "SHG member roster scoped to shgId."
+    },
+    "/shgs/{shgId}/savings/{savingId}": {
+      "schema": { "$ref": "#/entities/SavingsRecord" },
+      "description": "SHG member savings deposits scoped to shgId."
+    },
+    "/shgs/{shgId}/loans/{loanId}": {
+      "schema": { "$ref": "#/entities/Loan" },
+      "description": "SHG micro-loans scoped to shgId."
+    },
+    "/shgs/{shgId}/repayments/{repaymentId}": {
+      "schema": { "$ref": "#/entities/LoanRepayment" },
+      "description": "SHG loan repayments scoped to shgId."
+    },
+    "/shgs/{shgId}/meetings/{meetingId}": {
+      "schema": { "$ref": "#/entities/Meeting" },
+      "description": "SHG Samiti meetings scoped to shgId."
+    },
+    "/shgs/{shgId}/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/Attendance" },
+      "description": "SHG meeting attendance records scoped to shgId."
+    },
+    "/shgs/{shgId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "SHG cash book transactions scoped to shgId."
+    },
+    "/shgs/{shgId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "SHG notices and alerts scoped to shgId."
+    },
+    "/shgs/{shgId}/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "SHG consultation bookings scoped to shgId."
+    },
+    "/shgs/{shgId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable SHG administrative & security audit trail."
+    },
+    "/workspaceBackups/{ownerUid}": {
+      "schema": { "$ref": "#/entities/WorkspaceBackup" },
+      "description": "Owner-only persistent cloud backup of SHG accounts and ledgers for seamless recovery."
+    }
+  }
+}

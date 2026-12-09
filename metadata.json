@@ -1,0 +1,6 @@
+{
+  "name": "Digital Record-Keeping System for Self-Help Groups",
+  "description": "A comprehensive digital record-keeping system for Self-Help Groups (SHGs) to manage members, savings, micro-loans, meeting attendance, and financial transactions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,769 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Helper Functions
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function getUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function adminDocExists() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function getAdminDoc() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+
+    function isActiveUserInShg(shgId) {
+      return isSignedIn()
+        && userDocExists()
+        && getUserDoc().status == 'Active'
+        && getUserDoc().shgId == shgId;
+    }
+
+    function isActiveAdminInShg(shgId) {
+      return isActiveUserInShg(shgId)
+        && adminDocExists()
+        && getAdminDoc().status == 'Active'
+        && getAdminDoc().shgId == shgId;
+    }
+
+    function isSuperAdminInShg(shgId) {
+      return isActiveAdminInShg(shgId)
+        && getAdminDoc().role == 'super_admin'
+        && get(/databases/$(database)/documents/shgs/$(shgId)).data.superAdminUid == request.auth.uid;
+    }
+
+    function hasPermission(shgId, permKey) {
+      return isSuperAdminInShg(shgId)
+        || (isActiveAdminInShg(shgId) && getAdminDoc().permissions[permKey] == true);
+    }
+
+    function isValidRole(role) {
+      return role in ['super_admin', 'secretary', 'treasurer', 'bank_sakhi', 'member'];
+    }
+
+    function isValidAdminRole(role) {
+      return role in ['super_admin', 'secretary', 'treasurer', 'bank_sakhi'];
+    }
+
+    function isValidStatus(status) {
+      return status in ['Active', 'Inactive'];
+    }
+
+    function isValidPaymentMode(mode) {
+      return mode in ['Cash', 'UPI', 'Bank Transfer', 'Cheque'];
+    }
+
+    function isValidAdminUidsList(listData) {
+      return listData is list && listData.size() >= 1 && listData.size() <= 10 && listData[0] is string;
+    }
+
+    function isValidMemberUidsList(listData) {
+      return listData is list && listData.size() <= 100;
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Helpers (Blueprint Synchronicity)
+    // ---------------------------------------------------------
+    function isValidSHG(data) {
+      return data.keys().hasAll(['shgId', 'shgName', 'village', 'district', 'superAdminUid', 'adminUids', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'shgId', 'shgName', 'registrationNo', 'formationDate', 'village', 'gramPanchayat',
+          'taluk', 'district', 'state', 'pincode', 'contactNumber', 'email', 'bankName',
+          'bankBranch', 'accountNumber', 'ifscCode', 'presidentName', 'presidentPhone',
+          'secretaryName', 'secretaryPhone', 'treasurerName', 'defaultMonthlySavings',
+          'defaultInterestRate', 'superAdminUid', 'adminUids', 'status', 'createdAt'
+        ])
+        && isValidId(data.shgId)
+        && data.shgName is string && data.shgName.size() >= 2 && data.shgName.size() <= 160
+        && data.village is string && data.village.size() >= 1 && data.village.size() <= 120
+        && data.district is string && data.district.size() >= 1 && data.district.size() <= 120
+        && data.superAdminUid is string && data.superAdminUid.size() >= 1 && data.superAdminUid.size() <= 128
+        && isValidAdminUidsList(data.adminUids)
+        && isValidStatus(data.status)
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('registrationNo' in data) || (data.registrationNo is string && data.registrationNo.size() <= 100))
+        && (!('formationDate' in data) || (data.formationDate is string && data.formationDate.size() <= 32))
+        && (!('gramPanchayat' in data) || (data.gramPanchayat is string && data.gramPanchayat.size() <= 120))
+        && (!('taluk' in data) || (data.taluk is string && data.taluk.size() <= 120))
+        && (!('state' in data) || (data.state is string && data.state.size() <= 100))
+        && (!('pincode' in data) || (data.pincode is string && data.pincode.size() <= 12))
+        && (!('contactNumber' in data) || (data.contactNumber is string && data.contactNumber.size() <= 32))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('bankName' in data) || (data.bankName is string && data.bankName.size() <= 120))
+        && (!('bankBranch' in data) || (data.bankBranch is string && data.bankBranch.size() <= 120))
+        && (!('accountNumber' in data) || (data.accountNumber is string && data.accountNumber.size() <= 64))
+        && (!('ifscCode' in data) || (data.ifscCode is string && data.ifscCode.size() <= 24))
+        && (!('presidentName' in data) || (data.presidentName is string && data.presidentName.size() <= 120))
+        && (!('presidentPhone' in data) || (data.presidentPhone is string && data.presidentPhone.size() <= 32))
+        && (!('secretaryName' in data) || (data.secretaryName is string && data.secretaryName.size() <= 120))
+        && (!('secretaryPhone' in data) || (data.secretaryPhone is string && data.secretaryPhone.size() <= 32))
+        && (!('treasurerName' in data) || (data.treasurerName is string && data.treasurerName.size() <= 120))
+        && (!('defaultMonthlySavings' in data) || (data.defaultMonthlySavings is number && data.defaultMonthlySavings >= 0))
+        && (!('defaultInterestRate' in data) || (data.defaultInterestRate is number && data.defaultInterestRate >= 0));
+    }
+
+    function isValidRegistryEntry(data) {
+      return data.keys().hasAll(['shgId', 'shgName', 'superAdminUid', 'status'])
+        && data.keys().hasOnly(['shgId', 'shgName', 'village', 'district', 'state', 'superAdminUid', 'status'])
+        && isValidId(data.shgId)
+        && data.shgName is string && data.shgName.size() >= 2 && data.shgName.size() <= 160
+        && data.superAdminUid is string && data.superAdminUid.size() >= 1 && data.superAdminUid.size() <= 128
+        && isValidStatus(data.status)
+        && (!('village' in data) || (data.village is string && data.village.size() <= 120))
+        && (!('district' in data) || (data.district is string && data.district.size() <= 120))
+        && (!('state' in data) || (data.state is string && data.state.size() <= 100));
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'shgId', 'fullName', 'username', 'email', 'role', 'userType', 'status', 'permissions', 'createdAt', 'shgSuperAdminUid'])
+        && data.keys().hasOnly([
+          'uid', 'shgId', 'shgName', 'shgSuperAdminUid', 'fullName', 'username', 'email',
+          'phone', 'memberId', 'memberCode', 'role', 'roleLabel', 'userType', 'status',
+          'permissions', 'createdAt', 'createdBy'
+        ])
+        && isValidId(data.uid)
+        && isValidId(data.shgId)
+        && data.shgSuperAdminUid is string && data.shgSuperAdminUid.size() >= 1 && data.shgSuperAdminUid.size() <= 128
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 64
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidRole(data.role)
+        && data.userType in ['admin', 'member']
+        && isValidStatus(data.status)
+        && data.permissions is map
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('shgName' in data) || (data.shgName is string && data.shgName.size() <= 160))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 32))
+        && (!('memberId' in data) || (data.memberId is string && data.memberId.size() <= 128))
+        && (!('memberCode' in data) || (data.memberCode is string && data.memberCode.size() <= 32))
+        && (!('roleLabel' in data) || (data.roleLabel is string && data.roleLabel.size() <= 80))
+        && (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128));
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'shgId', 'role', 'status', 'permissions', 'createdAt', 'shgSuperAdminUid'])
+        && data.keys().hasOnly(['uid', 'shgId', 'shgSuperAdminUid', 'role', 'status', 'permissions', 'createdAt', 'createdBy'])
+        && isValidId(data.uid)
+        && isValidId(data.shgId)
+        && data.shgSuperAdminUid is string && data.shgSuperAdminUid.size() >= 1 && data.shgSuperAdminUid.size() <= 128
+        && isValidAdminRole(data.role)
+        && isValidStatus(data.status)
+        && data.permissions is map
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128));
+    }
+
+    function isValidAccountLookup(data) {
+      return data.keys().hasAll(['email', 'userType', 'shgId', 'uid', 'createdBy'])
+        && data.keys().hasOnly(['email', 'userType', 'shgId', 'uid', 'createdBy'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.userType in ['admin', 'member']
+        && isValidId(data.shgId)
+        && isValidId(data.uid)
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
+    function isValidMember(data, shgId) {
+      return data.keys().hasAll(['id', 'shgId', 'memberCode', 'fullName', 'age', 'gender', 'phone', 'address', 'village', 'occupation', 'joiningDate', 'totalSavings', 'activeLoanCount', 'emergencyContact', 'status', 'adminUids', 'memberAccessActive'])
+        && data.keys().hasOnly([
+          'id', 'shgId', 'userId', 'memberUid', 'memberCode', 'fullName', 'age', 'gender',
+          'phone', 'email', 'username', 'address', 'village', 'occupation', 'joiningDate',
+          'totalSavings', 'activeLoanCount', 'emergencyContact', 'status', 'aadhaarLast4',
+          'bankAccountNo', 'role', 'adminUids', 'memberAccessActive'
+        ])
+        && isValidId(data.id)
+        && data.shgId == shgId
+        && data.memberCode is string && data.memberCode.size() >= 2 && data.memberCode.size() <= 32
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.age is number && data.age >= 18 && data.age <= 120
+        && data.gender in ['Female', 'Male', 'Other']
+        && data.phone is string && data.phone.size() <= 32
+        && data.address is string && data.address.size() <= 300
+        && data.village is string && data.village.size() <= 120
+        && data.occupation is string && data.occupation.size() <= 120
+        && data.joiningDate is string && data.joiningDate.size() <= 32
+        && data.totalSavings is number && data.totalSavings >= 0
+        && data.activeLoanCount is number && data.activeLoanCount >= 0
+        && data.emergencyContact is string && data.emergencyContact.size() <= 160
+        && isValidStatus(data.status)
+        && isValidAdminUidsList(data.adminUids)
+        && data.memberAccessActive is bool
+        && (!('userId' in data) || (data.userId is string && data.userId.size() <= 128))
+        && (!('memberUid' in data) || (data.memberUid is string && data.memberUid.size() <= 128))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('username' in data) || (data.username is string && data.username.size() <= 64))
+        && (!('aadhaarLast4' in data) || (data.aadhaarLast4 is string && data.aadhaarLast4.size() <= 8))
+        && (!('bankAccountNo' in data) || (data.bankAccountNo is string && data.bankAccountNo.size() <= 64))
+        && (!('role' in data) || (data.role is string && data.role.size() <= 40));
+    }
+
+    function isValidSavings(data, shgId) {
+      return data.keys().hasAll(['id', 'shgId', 'receiptNo', 'memberId', 'memberName', 'date', 'amount', 'paymentMode', 'monthYear', 'recordedBy', 'adminUids', 'memberAccessActive'])
+        && data.keys().hasOnly([
+          'id', 'shgId', 'receiptNo', 'memberId', 'memberUid', 'memberName', 'date',
+          'amount', 'paymentMode', 'monthYear', 'remarks', 'recordedBy', 'adminUids', 'memberAccessActive'
+        ])
+        && isValidId(data.id)
+        && data.shgId == shgId
+        && data.receiptNo is string && data.receiptNo.size() <= 64
+        && data.memberId is string && data.memberId.size() <= 128
+        && data.memberName is string && data.memberName.size() <= 120
+        && data.date is string && data.date.size() <= 32
+        && data.amount is number && data.amount > 0
+        && isValidPaymentMode(data.paymentMode)
+        && data.monthYear is string && data.monthYear.size() <= 32
+        && data.recordedBy is string && data.recordedBy.size() <= 120
+        && isValidAdminUidsList(data.adminUids)
+        && data.memberAccessActive is bool
+        && (!('memberUid' in data) || (data.memberUid is string && data.memberUid.size() <= 128))
+        && (!('remarks' in data) || (data.remarks is string && data.remarks.size() <= 300));
+    }
+
+    function isValidLoan(data, shgId) {
+      return data.keys().hasAll(['id', 'shgId', 'loanCode', 'memberId', 'memberName', 'amount', 'purpose', 'interestRate', 'loanDate', 'repaymentPeriodMonths', 'expectedRepaymentDate', 'amountRepaid', 'outstandingAmount', 'status', 'adminUids', 'memberAccessActive'])
+        && data.keys().hasOnly([
+          'id', 'shgId', 'loanCode', 'memberId', 'memberUid', 'memberName', 'amount',
+          'purpose', 'interestRate', 'loanDate', 'repaymentPeriodMonths', 'expectedRepaymentDate',
+          'amountRepaid', 'outstandingAmount', 'status', 'remarks', 'guarantorName',
+          'adminUids', 'memberAccessActive'
+        ])
+        && isValidId(data.id)
+        && data.shgId == shgId
+        && data.loanCode is string && data.loanCode.size() <= 64
+        && data.memberId is string && data.memberId.size() <= 128
+        && data.memberName is string && data.memberName.size() <= 120
+        && data.amount is number && data.amount > 0
+        && data.purpose is string && data.purpose.size() <= 240
+        && data.interestRate is number && data.interestRate >= 0
+        && data.loanDate is string && data.loanDate.size() <= 32
+        && data.repaymentPeriodMonths is number && data.repaymentPeriodMonths > 0
+        && data.expectedRepaymentDate is string && data.expectedRepaymentDate.size() <= 32
+        && data.amountRepaid is number && data.amountRepaid >= 0
+        && data.outstandingAmount is number && data.outstandingAmount >= 0
+        && data.status in ['Pending', 'Approved', 'Active', 'Completed', 'Rejected']
+        && isValidAdminUidsList(data.adminUids)
+        && data.memberAccessActive is bool
+        && (!('memberUid' in data) || (data.memberUid is string && data.memberUid.size() <= 128))
+        && (!('remarks' in data) || (data.remarks is string && data.remarks.size() <= 300))
+        && (!('guarantorName' in data) || (data.guarantorName is string && data.guarantorName.size() <= 120));
+    }
+
+    function isValidRepayment(data, shgId) {
+      return data.keys().hasAll(['id', 'shgId', 'loanId', 'receiptNo', 'memberId', 'memberName', 'date', 'principalAmount', 'interestAmount', 'totalPaid', 'paymentMode', 'adminUids', 'memberAccessActive'])
+        && data.keys().hasOnly([
+          'id', 'shgId', 'loanId', 'receiptNo', 'memberId', 'memberUid', 'memberName',
+          'date', 'principalAmount', 'interestAmount', 'totalPaid', 'paymentMode',
+          'remarks', 'adminUids', 'memberAccessActive'
+        ])
+        && isValidId(data.id)
+        && data.shgId == shgId
+        && data.loanId is string && data.loanId.size() <= 128
+        && data.receiptNo is string && data.receiptNo.size() <= 64
+        && data.memberId is string && data.memberId.size() <= 128
+        && data.memberName is string && data.memberName.size() <= 120
+        && data.date is string && data.date.size() <= 32
+        && data.principalAmount is number && data.principalAmount >= 0
+        && data.interestAmount is number && data.interestAmount >= 0
+        && data.totalPaid is number && data.totalPaid > 0
+        && isValidPaymentMode(data.paymentMode)
+        && isValidAdminUidsList(data.adminUids)
+        && data.memberAccessActive is bool
+        && (!('memberUid' in data) || (data.memberUid is string && data.memberUid.size() <= 128))
+        && (!('remarks' in data) || (data.remarks is string && data.remarks.size() <= 300));
+    }
+
+    function isValidMeeting(data, shgId) {
+      return data.keys().hasAll(['id', 'shgId', 'meetingCode', 'date', 'time', 'location', 'agenda', 'status', 'totalPresent', 'totalAbsent', 'adminUids', 'memberUids'])
+        && data.keys().hasOnly([
+          'id', 'shgId', 'meetingCode', 'date', 'time', 'location', 'agenda',
+          'notes', 'status', 'attendees', 'totalPresent', 'totalAbsent',
+          'adminUids', 'memberUids'
+        ])
+        && isValidId(data.id)
+        && data.shgId == shgId
+        && data.meetingCode is string && data.meetingCode.size() <= 64
+        && data.date is string && data.date.size() <= 32
+        && data.time is string && data.time.size() <= 32
+        && data.location is string && data.location.size() <= 200
+        && data.agenda is string && data.agenda.size() <= 500
+        && data.status in ['Scheduled', 'Completed', 'Cancelled']
+        && data.totalPresent is number && data.totalPresent >= 0
+        && data.totalAbsent is number && data.totalAbsent >= 0
+        && isValidAdminUidsList(data.adminUids)
+        && isValidMemberUidsList(data.memberUids)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && (!('attendees' in data) || (data.attendees is list && data.attendees.size() <= 100));
+    }
+
+    function isValidAttendance(data, shgId) {
+      return data.keys().hasAll(['id', 'shgId', 'meetingId', 'memberId', 'memberName', 'status', 'adminUids', 'memberAccessActive'])
+        && data.keys().hasOnly([
+          'id', 'shgId', 'meetingId', 'memberId', 'memberUid', 'memberName',
+          'status', 'note', 'adminUids', 'memberAccessActive'
+        ])
+        && isValidId(data.id)
+        && data.shgId == shgId
+        && data.meetingId is string && data.meetingId.size() <= 128
+        && data.memberId is string && data.memberId.size() <= 128
+        && data.memberName is string && data.memberName.size() <= 120
+        && data.status in ['Present', 'Absent']
+        && isValidAdminUidsList(data.adminUids)
+        && data.memberAccessActive is bool
+        && (!('memberUid' in data) || (data.memberUid is string && data.memberUid.size() <= 128))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 240));
+    }
+
+    function isValidTransaction(data, shgId) {
+      return data.keys().hasAll(['id', 'shgId', 'transactionNo', 'date', 'type', 'category', 'amount', 'paymentMethod', 'description', 'recordedBy', 'isCredit', 'adminUids', 'memberAccessActive'])
+        && data.keys().hasOnly([
+          'id', 'shgId', 'transactionNo', 'date', 'type', 'category', 'memberId',
+          'memberUid', 'memberName', 'amount', 'paymentMethod', 'description',
+          'recordedBy', 'isCredit', 'adminUids', 'memberAccessActive'
+        ])
+        && isValidId(data.id)
+        && data.shgId == shgId
+        && data.transactionNo is string && data.transactionNo.size() <= 64
+        && data.date is string && data.date.size() <= 32
+        && data.type in ['Savings Deposit', 'Loan Disbursal', 'Loan Repayment', 'Group Income', 'Group Expense', 'Other']
+        && data.category is string && data.category.size() <= 120
+        && data.amount is number && data.amount > 0
+        && isValidPaymentMode(data.paymentMethod)
+        && data.description is string && data.description.size() <= 300
+        && data.recordedBy is string && data.recordedBy.size() <= 120
+        && data.isCredit is bool
+        && isValidAdminUidsList(data.adminUids)
+        && data.memberAccessActive is bool
+        && (!('memberId' in data) || (data.memberId is string && data.memberId.size() <= 128))
+        && (!('memberUid' in data) || (data.memberUid is string && data.memberUid.size() <= 128))
+        && (!('memberName' in data) || (data.memberName is string && data.memberName.size() <= 120));
+    }
+
+    function isValidNotification(data, shgId) {
+      return data.keys().hasAll(['id', 'shgId', 'title', 'message', 'date', 'type', 'read', 'priority', 'adminUids', 'memberUids'])
+        && data.keys().hasOnly([
+          'id', 'shgId', 'title', 'message', 'date', 'type', 'read', 'priority',
+          'actionTab', 'adminUids', 'memberUids'
+        ])
+        && isValidId(data.id)
+        && data.shgId == shgId
+        && data.title is string && data.title.size() <= 160
+        && data.message is string && data.message.size() <= 500
+        && data.date is string && data.date.size() <= 32
+        && data.type in ['meeting', 'loan_due', 'application', 'announcement', 'savings_due']
+        && data.read is bool
+        && data.priority in ['low', 'medium', 'high']
+        && isValidAdminUidsList(data.adminUids)
+        && isValidMemberUidsList(data.memberUids)
+        && (!('actionTab' in data) || (data.actionTab is string && data.actionTab.size() <= 64));
+    }
+
+    function isValidAppointment(data, shgId) {
+      return data.keys().hasAll(['id', 'shgId', 'name', 'phone', 'email', 'date', 'time', 'serviceType', 'status', 'createdAt', 'adminUids', 'memberAccessActive'])
+        && data.keys().hasOnly([
+          'id', 'shgId', 'name', 'phone', 'email', 'memberCode', 'memberUid',
+          'date', 'time', 'serviceType', 'notes', 'status', 'createdAt', 'adminUids', 'memberAccessActive'
+        ])
+        && isValidId(data.id)
+        && data.shgId == shgId
+        && data.name is string && data.name.size() <= 120
+        && data.phone is string && data.phone.size() <= 32
+        && data.email is string && data.email.size() <= 160
+        && data.date is string && data.date.size() <= 32
+        && data.time is string && data.time.size() <= 32
+        && data.serviceType is string && data.serviceType.size() <= 160
+        && data.status in ['Confirmed', 'Pending', 'Completed', 'Cancelled']
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && isValidAdminUidsList(data.adminUids)
+        && data.memberAccessActive is bool
+        && (!('memberCode' in data) || (data.memberCode is string && data.memberCode.size() <= 32))
+        && (!('memberUid' in data) || (data.memberUid is string && data.memberUid.size() <= 128))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidAuditLog(data, shgId) {
+      return data.keys().hasAll(['id', 'shgId', 'shgSuperAdminUid', 'actorUid', 'actorName', 'actorRole', 'action', 'targetType', 'details', 'timestamp', 'adminUids'])
+        && data.keys().hasOnly([
+          'id', 'shgId', 'shgSuperAdminUid', 'actorUid', 'actorName', 'actorRole', 'action',
+          'targetType', 'targetId', 'details', 'timestamp', 'adminUids'
+        ])
+        && isValidId(data.id)
+        && data.shgId == shgId
+        && data.shgSuperAdminUid is string && data.shgSuperAdminUid.size() >= 1 && data.shgSuperAdminUid.size() <= 128
+        && data.actorUid == request.auth.uid
+        && data.actorName is string && data.actorName.size() <= 120
+        && data.actorRole is string && data.actorRole.size() <= 64
+        && data.action is string && data.action.size() <= 120
+        && data.targetType is string && data.targetType.size() <= 64
+        && data.details is string && data.details.size() <= 400
+        && data.timestamp is string && data.timestamp.size() <= 64
+        && isValidAdminUidsList(data.adminUids)
+        && (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128));
+    }
+
+    // ---------------------------------------------------------
+    // Top-Level Collections
+    // ---------------------------------------------------------
+
+    // SHG Tenant Documents
+    match /shgs/{shgId} {
+      allow get: if isValidId(shgId) && isActiveUserInShg(shgId);
+      allow list: if isSignedIn() && request.auth.uid in existing().adminUids;
+      // Only create a brand-new SHG if it doesn't exist yet and creator sets themselves as superAdminUid
+      allow create: if isValidId(shgId)
+        && isSignedIn()
+        && isValidSHG(incoming())
+        && incoming().shgId == shgId
+        && incoming().superAdminUid == request.auth.uid
+        && request.auth.uid in incoming().adminUids;
+      allow update: if isValidId(shgId)
+        && isValidSHG(incoming())
+        && (isSuperAdminInShg(shgId) || hasPermission(shgId, 'manage_shg_settings'))
+        && incoming().shgId == existing().shgId
+        && incoming().superAdminUid == existing().superAdminUid
+        && incoming().createdAt == existing().createdAt
+        && (isSuperAdminInShg(shgId) || incoming().adminUids == existing().adminUids);
+      allow delete: if false;
+
+      // SHG-Scoped Subcollections
+      match /members/{memberId} {
+        allow get: if isValidId(memberId) && (
+          isActiveAdminInShg(shgId)
+          || (isActiveUserInShg(shgId) && existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow list: if isSignedIn() && existing().shgId == shgId && (
+          request.auth.uid in existing().adminUids
+          || (existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow create: if isValidId(memberId)
+          && isValidMember(incoming(), shgId)
+          && hasPermission(shgId, 'manage_members');
+        allow update: if isValidId(memberId)
+          && isValidMember(incoming(), shgId)
+          && incoming().shgId == existing().shgId
+          && incoming().id == existing().id
+          && (
+            hasPermission(shgId, 'manage_members')
+            || (isActiveUserInShg(shgId)
+              && existing().memberUid == request.auth.uid
+              && existing().memberAccessActive == true
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'address', 'emergencyContact', 'occupation']))
+          );
+        allow delete: if isValidId(memberId) && hasPermission(shgId, 'manage_members');
+      }
+
+      match /savings/{savingId} {
+        allow get: if isValidId(savingId) && (
+          isActiveAdminInShg(shgId)
+          || (isActiveUserInShg(shgId) && existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow list: if isSignedIn() && existing().shgId == shgId && (
+          request.auth.uid in existing().adminUids
+          || (existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow create: if isValidId(savingId)
+          && isValidSavings(incoming(), shgId)
+          && hasPermission(shgId, 'manage_savings');
+        allow update: if isValidId(savingId)
+          && isValidSavings(incoming(), shgId)
+          && incoming().shgId == existing().shgId
+          && incoming().id == existing().id
+          && (hasPermission(shgId, 'manage_savings') || isSuperAdminInShg(shgId));
+        allow delete: if isValidId(savingId) && isSuperAdminInShg(shgId);
+      }
+
+      match /loans/{loanId} {
+        allow get: if isValidId(loanId) && (
+          isActiveAdminInShg(shgId)
+          || (isActiveUserInShg(shgId) && existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow list: if isSignedIn() && existing().shgId == shgId && (
+          request.auth.uid in existing().adminUids
+          || (existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow create: if isValidId(loanId)
+          && isValidLoan(incoming(), shgId)
+          && hasPermission(shgId, 'manage_loans');
+        allow update: if isValidId(loanId)
+          && isValidLoan(incoming(), shgId)
+          && incoming().shgId == existing().shgId
+          && incoming().id == existing().id
+          && (
+            isSuperAdminInShg(shgId)
+            || (hasPermission(shgId, 'manage_loans') && existing().status != 'Completed')
+          );
+        allow delete: if isValidId(loanId) && isSuperAdminInShg(shgId);
+      }
+
+      match /repayments/{repaymentId} {
+        allow get: if isValidId(repaymentId) && (
+          isActiveAdminInShg(shgId)
+          || (isActiveUserInShg(shgId) && existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow list: if isSignedIn() && existing().shgId == shgId && (
+          request.auth.uid in existing().adminUids
+          || (existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow create: if isValidId(repaymentId)
+          && isValidRepayment(incoming(), shgId)
+          && hasPermission(shgId, 'manage_loans');
+        allow update: if isValidId(repaymentId)
+          && isValidRepayment(incoming(), shgId)
+          && incoming().shgId == existing().shgId
+          && (hasPermission(shgId, 'manage_loans') || isSuperAdminInShg(shgId));
+        allow delete: if isValidId(repaymentId) && isSuperAdminInShg(shgId);
+      }
+
+      match /meetings/{meetingId} {
+        allow get: if isValidId(meetingId) && isActiveUserInShg(shgId);
+        allow list: if isSignedIn() && existing().shgId == shgId && (
+          request.auth.uid in existing().adminUids
+          || request.auth.uid in existing().memberUids
+        );
+        allow create: if isValidId(meetingId)
+          && isValidMeeting(incoming(), shgId)
+          && hasPermission(shgId, 'manage_meetings');
+        allow update: if isValidId(meetingId)
+          && isValidMeeting(incoming(), shgId)
+          && incoming().shgId == existing().shgId
+          && (hasPermission(shgId, 'manage_meetings') || isSuperAdminInShg(shgId));
+        allow delete: if isValidId(meetingId) && isSuperAdminInShg(shgId);
+      }
+
+      match /attendance/{attendanceId} {
+        allow get: if isValidId(attendanceId) && (
+          isActiveAdminInShg(shgId)
+          || (isActiveUserInShg(shgId) && existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow list: if isSignedIn() && existing().shgId == shgId && (
+          request.auth.uid in existing().adminUids
+          || (existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow create: if isValidId(attendanceId)
+          && isValidAttendance(incoming(), shgId)
+          && hasPermission(shgId, 'manage_meetings');
+        allow update: if isValidId(attendanceId)
+          && isValidAttendance(incoming(), shgId)
+          && incoming().shgId == existing().shgId
+          && (hasPermission(shgId, 'manage_meetings') || isSuperAdminInShg(shgId));
+        allow delete: if isValidId(attendanceId) && isSuperAdminInShg(shgId);
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isValidId(transactionId) && (
+          hasPermission(shgId, 'manage_transactions')
+          || hasPermission(shgId, 'view_reports')
+          || (isActiveUserInShg(shgId) && existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow list: if isSignedIn() && existing().shgId == shgId && (
+          request.auth.uid in existing().adminUids
+          || (existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow create: if isValidId(transactionId)
+          && isValidTransaction(incoming(), shgId)
+          && (hasPermission(shgId, 'manage_transactions') || hasPermission(shgId, 'manage_savings') || hasPermission(shgId, 'manage_loans'));
+        allow update: if isValidId(transactionId)
+          && isValidTransaction(incoming(), shgId)
+          && incoming().shgId == existing().shgId
+          && isSuperAdminInShg(shgId);
+        allow delete: if isValidId(transactionId) && isSuperAdminInShg(shgId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(notificationId) && isActiveUserInShg(shgId);
+        allow list: if isSignedIn() && existing().shgId == shgId && (
+          request.auth.uid in existing().adminUids
+          || request.auth.uid in existing().memberUids
+        );
+        allow create: if isValidId(notificationId)
+          && isValidNotification(incoming(), shgId)
+          && isActiveAdminInShg(shgId);
+        allow update: if isValidId(notificationId)
+          && isValidNotification(incoming(), shgId)
+          && incoming().shgId == existing().shgId
+          && (isActiveAdminInShg(shgId) || (isActiveUserInShg(shgId) && incoming().diff(existing()).affectedKeys().hasOnly(['read'])));
+        allow delete: if isValidId(notificationId) && isSuperAdminInShg(shgId);
+      }
+
+      match /appointments/{appointmentId} {
+        allow get: if isValidId(appointmentId) && (
+          isActiveAdminInShg(shgId)
+          || (isActiveUserInShg(shgId) && existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow list: if isSignedIn() && existing().shgId == shgId && (
+          request.auth.uid in existing().adminUids
+          || (existing().memberUid == request.auth.uid && existing().memberAccessActive == true)
+        );
+        allow create: if isValidId(appointmentId)
+          && isValidAppointment(incoming(), shgId)
+          && (
+            hasPermission(shgId, 'manage_appointments')
+            || (isActiveUserInShg(shgId) && incoming().memberUid == request.auth.uid)
+          );
+        allow update: if isValidId(appointmentId)
+          && isValidAppointment(incoming(), shgId)
+          && incoming().shgId == existing().shgId
+          && (
+            hasPermission(shgId, 'manage_appointments')
+            || isSuperAdminInShg(shgId)
+            || (isActiveUserInShg(shgId)
+              && existing().memberUid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+          );
+        allow delete: if isValidId(appointmentId) && (hasPermission(shgId, 'manage_appointments') || isSuperAdminInShg(shgId));
+      }
+
+      match /auditLogs/{logId} {
+        allow get: if isValidId(logId) && (isSuperAdminInShg(shgId) || hasPermission(shgId, 'view_audit_logs'));
+        allow list: if isSignedIn() && existing().shgId == shgId && existing().shgSuperAdminUid == request.auth.uid;
+        allow create: if isValidId(logId)
+          && isValidAuditLog(incoming(), shgId)
+          && isActiveUserInShg(shgId);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // Minimal SHG Registry (no PII)
+    match /shgRegistry/{shgId} {
+      allow get: if isValidId(shgId);
+      allow list: if isSignedIn() && existing().status == 'Active';
+      allow create: if isValidId(shgId)
+        && isSignedIn()
+        && isValidRegistryEntry(incoming())
+        && incoming().shgId == shgId
+        && incoming().superAdminUid == request.auth.uid;
+      allow update: if isValidId(shgId)
+        && isValidRegistryEntry(incoming())
+        && isSuperAdminInShg(shgId)
+        && incoming().shgId == existing().shgId
+        && incoming().superAdminUid == existing().superAdminUid;
+      allow delete: if false;
+    }
+
+    // User Profiles
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (
+        request.auth.uid == uid
+        || isSuperAdminInShg(existing().shgId)
+        || isActiveAdminInShg(existing().shgId)
+      );
+      allow list: if isSignedIn() && (
+        existing().uid == request.auth.uid
+        || existing().shgSuperAdminUid == request.auth.uid
+      );
+      // Either bootstrapping as the superAdminUid of a newly created SHG, OR created by that SHG's active Super Admin
+      allow create: if isValidId(uid)
+        && isSignedIn()
+        && isValidUserAccount(incoming())
+        && incoming().uid == uid
+        && (
+          (request.auth.uid == uid
+            && incoming().role == 'super_admin'
+            && incoming().userType == 'admin'
+            && incoming().shgSuperAdminUid == request.auth.uid
+            && exists(/databases/$(database)/documents/shgs/$(incoming().shgId))
+            && get(/databases/$(database)/documents/shgs/$(incoming().shgId)).data.superAdminUid == request.auth.uid)
+          || (isSuperAdminInShg(incoming().shgId) && incoming().role != 'super_admin')
+        );
+      allow update: if isValidId(uid)
+        && isSignedIn()
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().shgId == existing().shgId
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isSuperAdminInShg(existing().shgId)
+            && (existing().role == 'super_admin' || incoming().role != 'super_admin')
+            && (existing().uid != request.auth.uid || (incoming().role == existing().role && incoming().status == existing().status)))
+          || (request.auth.uid == uid
+            && existing().status == 'Active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone']))
+        );
+      allow delete: if false;
+    }
+
+    // Authoritative Admin Records
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (
+        request.auth.uid == uid
+        || isSuperAdminInShg(existing().shgId)
+      );
+      allow list: if isSignedIn() && (
+        existing().uid == request.auth.uid
+        || existing().shgSuperAdminUid == request.auth.uid
+      );
+      allow create: if isValidId(uid)
+        && isSignedIn()
+        && isValidAdminRecord(incoming())
+        && incoming().uid == uid
+        && (
+          (request.auth.uid == uid
+            && incoming().role == 'super_admin'
+            && incoming().shgSuperAdminUid == request.auth.uid
+            && exists(/databases/$(database)/documents/shgs/$(incoming().shgId))
+            && get(/databases/$(database)/documents/shgs/$(incoming().shgId)).data.superAdminUid == request.auth.uid)
+          || (isSuperAdminInShg(incoming().shgId) && incoming().role != 'super_admin')
+        );
+      allow update: if isValidId(uid)
+        && isSignedIn()
+        && isValidAdminRecord(incoming())
+        && incoming().uid == existing().uid
+        && incoming().shgId == existing().shgId
+        && incoming().createdAt == existing().createdAt
+        && isSuperAdminInShg(existing().shgId)
+        && (existing().role == 'super_admin' || incoming().role != 'super_admin')
+        && (existing().role != 'super_admin' || incoming().role == 'super_admin');
+      allow delete: if false;
+    }
+
+    // Exact-key Username & Member ID Login Alias Lookup (No Listing Allowed)
+    match /accountLookups/{lookupId} {
+      allow get: if isValidId(lookupId) && lookupId.matches('^(uname|mcode)_[a-zA-Z0-9_\\-]+$');
+      allow list: if false;
+      allow create: if isValidId(lookupId)
+        && isSignedIn()
+        && isValidAccountLookup(incoming())
+        && (
+          incoming().uid == request.auth.uid
+          || isSuperAdminInShg(incoming().shgId)
+        );
+      allow update: if isValidId(lookupId)
+        && isSignedIn()
+        && isValidAccountLookup(incoming())
+        && isSuperAdminInShg(existing().shgId)
+        && incoming().shgId == existing().shgId;
+      allow delete: if isValidId(lookupId) && isSuperAdminInShg(existing().shgId);
+    }
+  }
+}
